@@ -49,7 +49,7 @@ func (p *Plugin) handleExpireAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !p.canExpireSilence(userID, configID) {
+	if !p.canAccessAlertConfig(userID, configID) {
 		p.API.LogWarn("Denied silence expiration", "user_id", userID, "config_id", configID, "silence_id", action.Context.SilenceID)
 		encodeEphermalMessage(w, permissionDeniedMsg)
 		return
@@ -130,23 +130,6 @@ func (p *Plugin) handleExpireAction(w http.ResponseWriter, r *http.Request) {
 	}
 
 	encodeEphermalMessage(w, silenceDeletedMsg)
-}
-
-// canExpireSilence reports whether the user may expire silences on the given
-// alert configuration: system admins, and members of the config's alert channel.
-func (p *Plugin) canExpireSilence(userID, configID string) bool {
-	if userID == "" {
-		return false
-	}
-	if p.API.HasPermissionTo(userID, model.PermissionManageSystem) {
-		return true
-	}
-	channelID := p.alertChannelID(configID)
-	if channelID == "" {
-		return false
-	}
-	member, appErr := p.API.GetChannelMember(channelID, userID)
-	return appErr == nil && member != nil
 }
 
 func encodeEphermalMessage(w http.ResponseWriter, message string) {

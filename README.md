@@ -150,10 +150,18 @@ receivers:
   - name: mattermost
     webhook_configs:
       - send_resolved: true
-        url: 'https://mattermost.example.org/plugins/alertmanager/api/webhook?token=YOUR_TOKEN'
+        url: 'https://mattermost.example.org/plugins/alertmanager/api/webhook'
+        http_config:
+          authorization:
+            type: Bearer
+            credentials: YOUR_TOKEN
 ```
 
-The token is part of the URL; do not add extra quotes around its value.
+Sending the token in the `Authorization` header keeps it out of proxy and
+access logs. Use `credentials_file` instead of `credentials` to read it from a
+file. The token can also go in the URL, as
+`.../api/webhook?token=YOUR_TOKEN`; do not add extra quotes around its value.
+If both are set, the header wins.
 If the Alertmanager API requires HTTP Basic Authentication, configure its
 username and password in the optional **AlertManager Username** and
 **AlertManager Password** fields. Leave both blank when authentication is not
@@ -187,7 +195,8 @@ List active silences and expire one using its action button:
 
 ![Active silence](assets/alertmanager-3.png)
 
-Only system admins and members of an alert configuration's channel can expire
-its silences, with the button or with `/alertmanager expire_silence`. Expire
-buttons posted by v0.5.0 and earlier no longer work; run
+Only system admins and members of an alert configuration's channel can use it:
+`/alertmanager alerts`, `status` and `silences` skip the configurations a user
+can't access, and only those users can expire its silences, with the button or
+with `/alertmanager expire_silence`. Expire buttons posted by v0.5.0 and earlier no longer work; run
 `/alertmanager silences` to get new ones.
