@@ -247,9 +247,6 @@ func (p *Plugin) handleListSilences(args *model.CommandArgs) (string, error) {
 	var silencesCount = 0
 	var pendingSilencesCount = 0
 
-	config := p.API.GetConfig()
-	siteURLPort := *config.ServiceSettings.ListenAddress
-
 	for _, alertConfig := range configuration.AlertConfigs {
 		silences, err := alertmanager.ListSilences(alertConfig.AlertManagerURL, alertConfig.basicAuth())
 		if err != nil {
@@ -263,7 +260,7 @@ func (p *Plugin) handleListSilences(args *model.CommandArgs) (string, error) {
 
 		attachments := make([]*model.MessageAttachment, 0)
 		for _, silence := range silences {
-			attachment := ConvertSilenceToMessageAttachment(silence, alertConfig, args.UserId, siteURLPort)
+			attachment := ConvertSilenceToMessageAttachment(silence, alertConfig)
 			if attachment != nil {
 				attachments = append(attachments, attachment)
 			}
@@ -316,10 +313,15 @@ func (p *Plugin) handleExpireSilence(args *model.CommandArgs) (string, error) {
 	configuration := p.getConfiguration()
 
 	if config, ok := configuration.AlertConfigs[parameters[0]]; ok {
+		if !p.canExpireSilence(args.UserId, parameters[0]) {
+			p.API.LogWarn("Denied silence expiration", "user_id", args.UserId, "config_id", parameters[0], "silence_id", parameters[1])
+			return permissionDeniedMsg, nil
+		}
 		err := alertmanager.ExpireSilence(parameters[1], config.AlertManagerURL, config.basicAuth())
 		if err != nil {
 			return "", fmt.Errorf("failed to expire the silence: %w", err)
 		}
+		p.API.LogInfo("Silence expired", "user_id", args.UserId, "config_id", parameters[0], "silence_id", parameters[1])
 	} else {
 		return fmt.Sprintf("Alert configuration %s not found", parameters[0]), nil
 	}
@@ -327,7 +329,7 @@ func (p *Plugin) handleExpireSilence(args *model.CommandArgs) (string, error) {
 	return fmt.Sprintf("Silence %s expired.", parameters[1]), nil
 }
 
-func ConvertSilenceToMessageAttachment(silence alertmanager.Silence, config alertConfig, userID, siteURLPort string) *model.MessageAttachment {
+func ConvertSilenceToMessageAttachment(silence alertmanager.Silence, config alertConfig) *model.MessageAttachment {
 	if string(silence.Status.State) == "expired" {
 		return nil
 	}
@@ -379,9 +381,11 @@ func ConvertSilenceToMessageAttachment(silence alertmanager.Silence, config aler
 			Context: map[string]interface{}{
 				"action":     "expire",
 				"silence_id": silence.ID,
-				"user_id":    userID,
+				"config_id":  config.ID,
 			},
-			URL: fmt.Sprintf("http://localhost%v/plugins/%v/api/expire?token=%s", siteURLPort, manifest.ID, config.Token),
+			// A relative plugin URL makes Mattermost call the plugin directly
+			// with the clicking user's ID in the Mattermost-User-Id header.
+			URL: fmt.Sprintf("/plugins/%s/api/expire", manifest.ID),
 		},
 	}
 	attachment := &model.MessageAttachment{

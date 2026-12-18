@@ -131,6 +131,14 @@ func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Req
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+
+	// The expire button authenticates the clicking user through Mattermost,
+	// not with the webhook token.
+	if r.URL.Path == "/api/expire" {
+		p.handleExpireAction(w, r)
+		return
+	}
+
 	token := r.URL.Query().Get("token")
 	if token == "" {
 		http.Error(w, invalidOrMissingTokenErr, http.StatusBadRequest)
@@ -143,8 +151,6 @@ func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Req
 			switch r.URL.Path {
 			case "/api/webhook":
 				p.handleWebhook(w, r, alertConfig)
-			case "/api/expire":
-				p.handleExpireAction(w, r, alertConfig)
 			default:
 				http.NotFound(w, r)
 			}

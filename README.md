@@ -186,3 +186,8 @@ Receive grouped notifications with a separate color and summary for each alert:
 List active silences and expire one using its action button:
 
 ![Active silence](assets/alertmanager-3.png)
+
+Only system admins and members of an alert configuration's channel can expire
+its silences, with the button or with `/alertmanager expire_silence`. Expire
+buttons posted by v0.5.0 and earlier no longer work; run
+`/alertmanager silences` to get new ones.
