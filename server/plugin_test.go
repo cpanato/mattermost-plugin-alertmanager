@@ -106,7 +106,7 @@ func TestSilenceDuration(t *testing.T) {
 			if state == "pending" {
 				silence.StartsAt = time.Now().Add(10 * time.Minute)
 			}
-			attachment := ConvertSilenceToMessageAttachment(silence, alertConfig{}, "", ":8065")
+			attachment := ConvertSilenceToMessageAttachment(silence, alertConfig{})
 			var duration string
 			for _, field := range attachment.Fields {
 				if value, ok := field.Value.(string); ok && strings.Contains(value, "**Ends:") {
@@ -128,13 +128,12 @@ func TestExpireActionRejectsMissingContext(t *testing.T) {
 	for _, body := range []string{`null`, `{}`, `{"context":null}`, `{"context":`} {
 		t.Run(body, func(t *testing.T) {
 			api := &plugintest.API{}
-			api.On("LogInfo", mock.Anything).Return()
 			p := &Plugin{}
 			p.SetAPI(api)
 			w := httptest.NewRecorder()
-			require.NotPanics(t, func() {
-				p.handleExpireAction(w, httptest.NewRequest(http.MethodPost, "/api/expire", strings.NewReader(body)), alertConfig{})
-			})
+			r := httptest.NewRequest(http.MethodPost, "/api/expire", strings.NewReader(body))
+			r.Header.Set("Mattermost-User-Id", "user")
+			require.NotPanics(t, func() { p.handleExpireAction(w, r) })
 			require.Contains(t, w.Body.String(), "We could not decode the action")
 			api.AssertExpectations(t)
 		})
