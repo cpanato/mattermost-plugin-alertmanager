@@ -136,11 +136,14 @@ func (p *Plugin) executeCommand(args *model.CommandArgs) string {
 }
 
 func (p *Plugin) handleAlert(args *model.CommandArgs) (string, error) {
-	configuration := p.getConfiguration()
+	configs, msg := p.commandAlertConfigs(args.UserId)
+	if msg != "" {
+		return msg, nil
+	}
 	var alertsCount = 0
 	var errors []string
 
-	for _, alertConfig := range configuration.AlertConfigs {
+	for _, alertConfig := range configs {
 		alerts, err := alertmanager.ListAlerts(alertConfig.AlertManagerURL, alertConfig.basicAuth())
 		if err != nil {
 			errors = append(errors, fmt.Sprintf("AlertManagerURL %q: failed to list alerts... %v", alertConfig.AlertManagerURL, err))
@@ -173,12 +176,7 @@ func (p *Plugin) handleAlert(args *model.CommandArgs) (string, error) {
 			attachments = append(attachments, attachment)
 		}
 
-		post := &model.Post{
-			ChannelId: p.alertChannelID(alertConfig.ID),
-			UserId:    p.BotUserID,
-			RootId:    args.RootId,
-		}
-
+		post := p.newCommandPost(args, alertConfig.ID)
 		model.ParseMessageAttachment(post, attachments)
 		if _, appErr := p.API.CreatePost(post); appErr != nil {
 			errors = append(errors, fmt.Sprintf("Channel %q: Error creating the Alert post", alertConfig.Channel))
@@ -198,10 +196,13 @@ func (p *Plugin) handleAlert(args *model.CommandArgs) (string, error) {
 }
 
 func (p *Plugin) handleStatus(args *model.CommandArgs) (string, error) {
-	configuration := p.getConfiguration()
+	configs, msg := p.commandAlertConfigs(args.UserId)
+	if msg != "" {
+		return msg, nil
+	}
 
 	var errors []string
-	for _, alertConfig := range configuration.AlertConfigs {
+	for _, alertConfig := range configs {
 		status, err := alertmanager.Status(alertConfig.AlertManagerURL, alertConfig.basicAuth())
 		if err != nil {
 			errors = append(errors, fmt.Sprintf("AlertManagerURL %q: failed to get status... %v", alertConfig.AlertManagerURL, err))
@@ -217,12 +218,7 @@ func (p *Plugin) handleStatus(args *model.CommandArgs) (string, error) {
 			Fields: fields,
 		}
 
-		post := &model.Post{
-			ChannelId: p.alertChannelID(alertConfig.ID),
-			UserId:    p.BotUserID,
-			RootId:    args.RootId,
-		}
-
+		post := p.newCommandPost(args, alertConfig.ID)
 		model.ParseMessageAttachment(post, []*model.MessageAttachment{attachment})
 		if _, appErr := p.API.CreatePost(post); appErr != nil {
 			errors = append(errors, fmt.Sprintf("Channel %q: Error creating the Status post", alertConfig.Channel))
@@ -234,20 +230,19 @@ func (p *Plugin) handleStatus(args *model.CommandArgs) (string, error) {
 		return strings.Join(errors, "\n"), nil
 	}
 
-	if len(configuration.AlertConfigs) == 0 {
-		return "No alert managers are configured!", nil
-	}
-
 	return "", nil
 }
 
 func (p *Plugin) handleListSilences(args *model.CommandArgs) (string, error) {
-	configuration := p.getConfiguration()
+	configs, msg := p.commandAlertConfigs(args.UserId)
+	if msg != "" {
+		return msg, nil
+	}
 	var errors []string
 	var silencesCount = 0
 	var pendingSilencesCount = 0
 
-	for _, alertConfig := range configuration.AlertConfigs {
+	for _, alertConfig := range configs {
 		silences, err := alertmanager.ListSilences(alertConfig.AlertManagerURL, alertConfig.basicAuth())
 		if err != nil {
 			errors = append(errors, fmt.Sprintf("AlertManagerURL %q: failed to get silences... %v", alertConfig.AlertManagerURL, err))
@@ -271,12 +266,7 @@ func (p *Plugin) handleListSilences(args *model.CommandArgs) (string, error) {
 		}
 		pendingSilencesCount += len(attachments)
 
-		post := &model.Post{
-			ChannelId: p.alertChannelID(alertConfig.ID),
-			UserId:    p.BotUserID,
-			RootId:    args.RootId,
-		}
-
+		post := p.newCommandPost(args, alertConfig.ID)
 		model.ParseMessageAttachment(post, attachments)
 		if _, appErr := p.API.CreatePost(post); appErr != nil {
 			errors = append(errors, fmt.Sprintf("Channel %q: Error creating the Alert post", alertConfig.Channel))
@@ -313,7 +303,7 @@ func (p *Plugin) handleExpireSilence(args *model.CommandArgs) (string, error) {
 	configuration := p.getConfiguration()
 
 	if config, ok := configuration.AlertConfigs[parameters[0]]; ok {
-		if !p.canExpireSilence(args.UserId, parameters[0]) {
+		if !p.canAccessAlertConfig(args.UserId, parameters[0]) {
 			p.API.LogWarn("Denied silence expiration", "user_id", args.UserId, "config_id", parameters[0], "silence_id", parameters[1])
 			return permissionDeniedMsg, nil
 		}

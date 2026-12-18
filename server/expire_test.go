@@ -38,7 +38,7 @@ const (
 	accessAdmin
 )
 
-// mockAccess sets up the permission lookups canExpireSilence makes.
+// mockAccess sets up the permission lookups canAccessAlertConfig makes.
 func mockAccess(api *plugintest.API, userID, channelID string, a access) {
 	api.On("HasPermissionTo", userID, model.PermissionManageSystem).Return(a == accessAdmin).Maybe()
 	if a == accessMember {

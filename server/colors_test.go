@@ -118,10 +118,11 @@ func TestAlertCommandSeverityColors(t *testing.T) {
 			require.Equal(t, color, attachments[i].Color, attachments[i].Title)
 		}
 	}).Return(&model.Post{}, (*model.AppError)(nil)).Once()
+	mockAccess(api, "user", "channel", accessMember)
 	p := &Plugin{BotUserID: "bot", AlertConfigIDChannelID: map[string]string{"0": "channel"}}
 	p.SetAPI(api)
 	p.setConfiguration(&configuration{AlertConfigs: map[string]alertConfig{"0": {ID: "0", AlertManagerURL: server.URL}}})
-	message, err := p.handleAlert(&model.CommandArgs{RootId: "thread"})
+	message, err := p.handleAlert(&model.CommandArgs{UserId: "user", ChannelId: "channel", RootId: "thread"})
 	require.NoError(t, err)
 	require.Empty(t, message)
 	api.AssertExpectations(t)

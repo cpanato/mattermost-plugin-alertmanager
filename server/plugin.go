@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/mattermost/mattermost/server/public/model"
@@ -139,7 +140,7 @@ func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	token := r.URL.Query().Get("token")
+	token := webhookToken(r)
 	if token == "" {
 		http.Error(w, invalidOrMissingTokenErr, http.StatusBadRequest)
 		return
@@ -159,6 +160,18 @@ func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Req
 	}
 
 	http.Error(w, invalidOrMissingTokenErr, http.StatusBadRequest)
+}
+
+// webhookToken returns the webhook token from an "Authorization: Bearer"
+// header, falling back to the token query parameter. The header keeps the
+// token out of proxy and access logs. Mattermost first tries a bearer value as
+// a session token; when that fails it passes the header through unchanged.
+func webhookToken(r *http.Request) string {
+	const prefix = "Bearer "
+	if auth := r.Header.Get("Authorization"); len(auth) > len(prefix) && strings.EqualFold(auth[:len(prefix)], prefix) {
+		return strings.TrimSpace(auth[len(prefix):])
+	}
+	return r.URL.Query().Get("token")
 }
 
 func (p *Plugin) alertChannelID(id string) string {
