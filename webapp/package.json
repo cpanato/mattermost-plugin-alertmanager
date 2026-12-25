@@ -24,7 +24,7 @@
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "style-loader": "^4.0.0",
-    "webpack": "^5.113.0",
+    "webpack": "^5.114.2",
     "webpack-cli": "^7.3.3"
   },
   "dependencies": {
