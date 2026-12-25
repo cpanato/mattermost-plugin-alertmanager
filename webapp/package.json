@@ -28,7 +28,7 @@
     "webpack-cli": "^7.3.3"
   },
   "dependencies": {
-    "core-js": "^3.46.0",
+    "core-js": "^3.52.0",
     "prop-types": "^15.8.1",
     "react": "19.3.1"
   }
