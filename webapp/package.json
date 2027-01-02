@@ -25,7 +25,7 @@
     "globals": "^17.15.1",
     "style-loader": "^4.0.0",
     "webpack": "^5.114.5",
-    "webpack-cli": "^7.3.3"
+    "webpack-cli": "^8.0.0"
   },
   "dependencies": {
     "core-js": "^3.52.0",
